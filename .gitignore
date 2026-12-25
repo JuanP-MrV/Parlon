@@ -32,6 +32,7 @@ Thumbs.db
 Desktop.ini
 
 # jetbrains / editor setting folders
+.atl/
 .idea/
 .vscode/
 !.vscode/settings.json
