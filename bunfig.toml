@@ -1,0 +1,22 @@
+preload = []
+smol = false
+
+[install]
+minimumReleaseAge = 259200 # 3d
+
+exact = false
+frozenLockfile = false
+saveTextLockfile = true
+
+registry = "https://registry.npmjs.org/"
+cache = true
+preferOffline = false
+
+lifecycleScripts = true
+
+[run]
+bun = true
+silent = false
+
+[test]
+coverage = false
