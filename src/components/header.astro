@@ -1,0 +1,143 @@
+---
+import UiLangSwitcher from './ui-lang-switcher.tsx';
+---
+
+<header class="dark:bg-primary-50 text-tbase-500/90 sticky top-0 z-50 flex w-full items-center justify-between bg-white px-4 py-4 md:px-6">
+  <div class="font-instrument text-center text-xl font-bold text-nowrap">
+    <a href="/" class="hover:text-primary-500 transition-colors">
+      <img src="/logo/parlon-mark.svg" alt="" width="32" height="32" class="inline-block align-middle" />{' '}
+      <span>Parlón</span>
+    </a>
+  </div>
+
+  <nav class="flex items-center gap-8" aria-label="Main navigation" data-i18n-aria="nav.label">
+    <a href="/" data-i18n="nav.words" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+      Words
+    </a>
+    <a href="/exam" data-i18n="nav.exam" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+      Exam
+    </a>
+    <a href="/about" data-i18n="nav.about" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+      About
+    </a>
+
+    <UiLangSwitcher client:visible />
+
+    <button
+      id="theme-toggle"
+      class="bg-primary-50 dark:bg-primary-200 hover:bg-primary-100 dark:hover:bg-primary-100 relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-full transition-colors duration-300 hover:shadow-lg"
+    >
+      <span class="sr-only" data-i18n="theme.toggleLabel">
+        Change theme
+      </span>
+      <div class="relative h-6 w-6 overflow-hidden">
+        <svg
+          class="absolute h-full w-full scale-100 rotate-0 opacity-100 transition-all duration-500 dark:scale-0 dark:-rotate-90 dark:opacity-0"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79Z" fill="currentColor"></path>
+        </svg>
+
+        <svg
+          class="absolute h-full w-full scale-0 rotate-90 text-white opacity-0 transition-all duration-500 dark:scale-100 dark:rotate-0 dark:opacity-100"
+          viewBox="0 0 24 24"
+          fill="none"
+          xmlns="http://www.w3.org/2000/svg"
+        >
+          <path
+            d="M12 2V4M12 20V22M4 12H2M6.31412 6.31412L4.8999 4.8999M17.6859 6.31412L19.1001 4.8999M6.31412 17.69L4.8999 19.1042M17.6859 17.69L19.1001 19.1042M22 12H20M17 12C17 14.7614 14.7614 17 12 17C9.23858 17 7 14.7614 7 12C7 9.23858 9.23858 7 12 7C14.7614 7 17 9.23858 17 12Z"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          ></path>
+        </svg>
+      </div>
+    </button>
+  </nav>
+</header>
+
+<script>
+  import { isUiLang, loadUiLang, translations } from '../lib/i18n';
+  import type { UiLang } from '../lib/i18n';
+
+  // ClientRouter swaps the page (and this header's button) without
+  // re-running module scripts, so theme setup must re-run on every swap:
+  // re-apply the stored/OS theme to <html> and bind the fresh button.
+  function applyTheme() {
+    const html = document.documentElement;
+    const storedTheme = localStorage.getItem('theme');
+
+    if (storedTheme) {
+      html.classList.toggle('dark', storedTheme === 'dark');
+    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
+      html.classList.add('dark');
+    } else {
+      html.classList.remove('dark');
+    }
+  }
+
+  function bindThemeToggle() {
+    document.getElementById('theme-toggle')?.addEventListener('click', () => {
+      const html = document.documentElement;
+      html.classList.toggle('dark');
+      localStorage.setItem('theme', html.classList.contains('dark') ? 'dark' : 'light');
+    });
+  }
+
+  function currentUiLang(): UiLang {
+    try {
+      return loadUiLang(localStorage);
+    } catch {
+      return 'en';
+    }
+  }
+
+  function applyTranslations(lang: UiLang) {
+    document.documentElement.lang = lang;
+    const dict = translations[lang];
+    document.querySelectorAll<HTMLElement>('[data-i18n]').forEach(el => {
+      const key = el.getAttribute('data-i18n');
+      if (key && key in dict) {
+        el.textContent = dict[key as keyof typeof dict];
+      }
+    });
+    document.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach(el => {
+      const key = el.getAttribute('data-i18n-aria');
+      if (key && key in dict) {
+        el.setAttribute('aria-label', dict[key as keyof typeof dict]);
+      }
+    });
+    const path = window.location.pathname;
+    const titleKey = path.startsWith('/exam')
+      ? 'meta.titleExam'
+      : path.startsWith('/about')
+        ? 'meta.titleAbout'
+        : 'meta.titleHome';
+    if (Object.prototype.hasOwnProperty.call(dict, titleKey)) {
+      document.title = dict[titleKey as keyof typeof dict];
+    }
+    if (Object.prototype.hasOwnProperty.call(dict, 'meta.description')) {
+      const meta = document.querySelector<HTMLMetaElement>('meta[name="description"]');
+      if (meta) {
+        meta.content = dict['meta.description' as keyof typeof dict];
+      }
+    }
+  }
+
+  applyTheme();
+  bindThemeToggle();
+  applyTranslations(currentUiLang());
+  window.addEventListener('ui-lang-change', event => {
+    if (event instanceof CustomEvent && isUiLang(event.detail)) {
+      applyTranslations(event.detail);
+    }
+  });
+  document.addEventListener('astro:after-swap', () => {
+    applyTheme();
+    bindThemeToggle();
+    applyTranslations(currentUiLang());
+  });
+</script>
