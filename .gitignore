@@ -1,6 +1,7 @@
 # build output
 dist/
-# generated types
+
+# generated types and astro cache
 .astro/
 
 # dependencies
@@ -12,13 +13,26 @@ yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
 bun-debug.log*
+*.log
 
 # environment variables
 .env*
 !.env.example
+!.env.test.example
+
+# test coverage & temp artifacts
+coverage/
+*.local
 
 # macOS-specific files
 .DS_Store
 
-# jetbrains setting folder
+# Windows-specific files
+Thumbs.db
+Desktop.ini
+
+# jetbrains / editor setting folders
 .idea/
+.vscode/
+!.vscode/settings.json
+!.vscode/extensions.json
