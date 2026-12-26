@@ -1,23 +1,24 @@
 ---
 import UiLangSwitcher from './ui-lang-switcher.tsx';
+import { withBase } from '../lib/base-url';
 ---
 
 <header class="dark:bg-primary-50 text-tbase-500/90 sticky top-0 z-50 flex w-full items-center justify-between bg-white px-4 py-4 md:px-6">
   <div class="font-instrument text-center text-xl font-bold text-nowrap">
-    <a href="/" class="hover:text-primary-500 transition-colors">
-      <img src="/logo/parlon-mark.svg" alt="" width="32" height="32" class="inline-block align-middle" />{' '}
+    <a href={withBase('/')} class="hover:text-primary-500 transition-colors">
+      <img src={withBase('logo/parlon-mark.svg')} alt="" width="32" height="32" class="inline-block align-middle" />{' '}
       <span>Parlón</span>
     </a>
   </div>
 
   <nav class="flex items-center gap-8" aria-label="Main navigation" data-i18n-aria="nav.label">
-    <a href="/" data-i18n="nav.words" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+    <a href={withBase('/')} data-i18n="nav.words" class="font-geist hover:text-primary-500 font-semibold transition-colors">
       Words
     </a>
-    <a href="/exam" data-i18n="nav.exam" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+    <a href={withBase('exam')} data-i18n="nav.exam" class="font-geist hover:text-primary-500 font-semibold transition-colors">
       Exam
     </a>
-    <a href="/about" data-i18n="nav.about" class="font-geist hover:text-primary-500 font-semibold transition-colors">
+    <a href={withBase('about')} data-i18n="nav.about" class="font-geist hover:text-primary-500 font-semibold transition-colors">
       About
     </a>
 
@@ -61,6 +62,7 @@ import UiLangSwitcher from './ui-lang-switcher.tsx';
 
 <script>
   import { isUiLang, loadUiLang, translations } from '../lib/i18n';
+  import { withBase } from '../lib/base-url';
   import type { UiLang } from '../lib/i18n';
 
   // ClientRouter swaps the page (and this header's button) without
@@ -111,9 +113,9 @@ import UiLangSwitcher from './ui-lang-switcher.tsx';
       }
     });
     const path = window.location.pathname;
-    const titleKey = path.startsWith('/exam')
+    const titleKey = path.startsWith(withBase('exam'))
       ? 'meta.titleExam'
-      : path.startsWith('/about')
+      : path.startsWith(withBase('about'))
         ? 'meta.titleAbout'
         : 'meta.titleHome';
     if (Object.prototype.hasOwnProperty.call(dict, titleKey)) {

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { loadUiLang, t, isUiLang } from '../lib/i18n';
+import { withBase } from '../lib/base-url';
 import type { UiLang } from '../lib/i18n';
 import { loadWords, saveWords } from '../features/words/words.storage';
 import type { WordEntry, ContentLang } from '../features/words/words.schema';
@@ -315,7 +316,7 @@ export default function ExamSession() {
   const emptyPanel = (
     <div className="bg-primary-50 dark:bg-primary-200 rounded-xl p-5 text-center">
       <p className="font-semibold">{t(lang, 'exam.emptyTitle')}</p>
-      <a href="/" className={`${LINK_CLASS} mt-2`}>
+      <a href={withBase('/')} className={`${LINK_CLASS} mt-2`}>
         {t(lang, 'exam.backToWords')}
       </a>
     </div>
@@ -337,7 +338,7 @@ export default function ExamSession() {
         <p className="mt-4">{`${t(lang, 'exam.doneReviewed')}: ${reviewed}`}</p>
         <p>{`${t(lang, 'exam.doneFailed')}: ${failed}`}</p>
         <div className="mt-6 flex flex-wrap items-center gap-4">
-          <a href="/" className={LINK_CLASS}>
+          <a href={withBase('/')} className={LINK_CLASS}>
             {t(lang, 'exam.backToWords')}
           </a>
           <button type="button" onClick={backToSetup} className={PRIMARY_BTN_CLASS}>
