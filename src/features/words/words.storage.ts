@@ -36,6 +36,13 @@ export function parseWordsJson(raw: string): ParseWordsResult {
   if (!result.success) {
     return { ok: false, reason: 'invalidSchema' };
   }
+  const seenIds = new Set<string>();
+  for (const entry of result.data) {
+    if (seenIds.has(entry.id)) {
+      return { ok: false, reason: 'invalidSchema' };
+    }
+    seenIds.add(entry.id);
+  }
   return { ok: true, words: result.data };
 }
 

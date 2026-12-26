@@ -379,7 +379,10 @@ export default function WordsBoard() {
             ? importFeedback.reason === 'invalidJson'
               ? t(lang, 'import.errorJson')
               : t(lang, 'import.errorSchema')
-            : t(lang, 'import.success').replace('{count}', String(importFeedback.count))}
+            : t(lang, importFeedback.count === 1 ? 'import.successOne' : 'import.successOther').replace(
+                '{count}',
+                String(importFeedback.count)
+              )}
         </p>
       )}
 
@@ -708,8 +711,20 @@ export default function WordsBoard() {
             </h2>
             <p className="mt-3">
               {t(lang, 'import.confirmBody')
-                .replace('{current}', String(words.length))
-                .replace('{incoming}', String(pendingImport.length))}
+                .replace(
+                  '{current}',
+                  t(lang, words.length === 1 ? 'import.currentOne' : 'import.currentOther').replace(
+                    '{count}',
+                    String(words.length)
+                  )
+                )
+                .replace(
+                  '{incoming}',
+                  t(lang, pendingImport.length === 1 ? 'import.incomingOne' : 'import.incomingOther').replace(
+                    '{count}',
+                    String(pendingImport.length)
+                  )
+                )}
             </p>
             {importSaveError && (
               <p role="alert" className="mt-3 text-sm font-medium text-red-600 dark:text-red-400">

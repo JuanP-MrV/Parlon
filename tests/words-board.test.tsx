@@ -102,7 +102,7 @@ describe('WordsBoard', () => {
     fireEvent.change(fileInput, { target: { files: [validFile] } });
 
     expect(await screen.findByRole('alertdialog')).toBeTruthy();
-    expect(screen.getByText('Replace 2 words with 1 imported words?')).toBeTruthy();
+    expect(screen.getByText('Replace 2 words with 1 imported word?')).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(screen.queryByRole('alertdialog')).toBeNull();
@@ -115,7 +115,7 @@ describe('WordsBoard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
     expect(await screen.findByText(/gracias/)).toBeTruthy();
     expect(screen.queryByText(/hola/)).toBeNull();
-    expect(screen.getByRole('status').textContent).toBe('Imported 1 words.');
+    expect(screen.getByRole('status').textContent).toBe('Imported 1 word.');
     expect(JSON.parse(localStorage.getItem('jp-words-v1') ?? 'null')).toEqual(imported);
   });
 });

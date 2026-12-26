@@ -209,4 +209,9 @@ describe('serializeWords and parseWordsJson', () => {
     const invalid = JSON.stringify([{ ...customEntry, en: null, fr: null }]);
     expect(parseWordsJson(invalid)).toEqual({ ok: false, reason: 'invalidSchema' });
   });
+
+  it('rejects imported lists containing duplicate entry IDs', () => {
+    const duplicated = JSON.stringify([customEntry, { ...customEntry, es: 'adiós' }]);
+    expect(parseWordsJson(duplicated)).toEqual({ ok: false, reason: 'invalidSchema' });
+  });
 });
