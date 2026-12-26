@@ -7,8 +7,6 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 concurrency:
   group: "pages"
@@ -17,17 +15,16 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-slim
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Bun and dependencies
         uses: ./.github/actions/setup-bun-ci-cd
-        with:
-          bun-version: "latest"
-          install-dependencies: "true"
 
       - name: Sync Astro types
         run: bun run astro sync
@@ -47,17 +44,16 @@ jobs:
   build:
     needs: verify
     runs-on: ubuntu-slim
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Bun and dependencies
         uses: ./.github/actions/setup-bun-ci-cd
-        with:
-          bun-version: "latest"
-          install-dependencies: "true"
 
       - name: Sync Astro types
         run: bun run astro sync
@@ -66,17 +62,25 @@ jobs:
         run: bun run build
 
       - name: Upload artifact
-        uses: actions/upload-pages-artifact@v3
+        uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa # v3
         with:
           path: dist
 
   deploy:
     needs: build
-    runs-on: ubuntu-slim
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+
     environment:
       name: Production
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Deploy to GitHub Pages
         id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4

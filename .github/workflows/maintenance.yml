@@ -14,23 +14,32 @@ concurrency:
 
 jobs:
   security-audit:
-    runs-on: ubuntu-slim
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+          persist-credentials: false
 
-      - name: Scan secrets (TruffleHog)
-        uses: trufflesecurity/trufflehog@main
-        with:
-          extra_args: --only-verified
+      - name: Check Git object format
+        run: git rev-parse --show-object-format
+
+      - name: Scan secrets with TruffleHog
+        run: |
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/repo:ro" \
+            ghcr.io/trufflesecurity/trufflehog@sha256:95a65156437eb1a8c5504806f2cea2052a2d0ca08d105a44eae22017fe979332 \
+            git file:///repo \
+            --results=verified,unknown \
+            --fail \
+            --no-update \
+            --github-actions
 
       - name: Setup Bun and dependencies
         uses: ./.github/actions/setup-bun-ci-cd
-        with:
-          bun-version: "latest"
-          install-dependencies: "true"
 
       - name: Audit dependencies
         run: bun audit --audit-level=high
@@ -38,17 +47,16 @@ jobs:
   range-check-and-verify:
     needs: security-audit
     runs-on: ubuntu-slim
+
     steps:
       - name: Checkout code
-        uses: actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 1
+          persist-credentials: false
 
       - name: Setup Bun and dependencies
         uses: ./.github/actions/setup-bun-ci-cd
-        with:
-          bun-version: "latest"
-          install-dependencies: "true"
 
       - name: Sync Astro types
         run: bun run astro sync

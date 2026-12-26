@@ -1,0 +1,49 @@
+name: Runner Benchmark
+
+on:
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    benchmark:
+        name: Benchmark (${{ matrix.runner }})
+        runs-on: ${{ matrix.runner }}
+        timeout-minutes: 10
+
+        strategy:
+            fail-fast: false
+            max-parallel: 2
+
+            matrix:
+                runner:
+                    - ubuntu-24.04
+                    - blacksmith-2vcpu-ubuntu-2404
+
+        steps:
+            - name: Checkout code
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  fetch-depth: 1
+                  persist-credentials: false
+
+            - name: Runner information
+              run: |
+                  git --version
+                  uname -a
+                  nproc
+                  free -h
+                  docker --version
+
+            - name: Setup Bun and dependencies
+              uses: ./.github/actions/setup-bun-ci-cd
+
+            - name: Sync Astro types
+              run: bun run astro sync
+
+            - name: Benchmark tests
+              run: time bun run test
+
+            - name: Benchmark build
+              run: time bun run build
