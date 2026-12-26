@@ -61,3 +61,7 @@ Open http://localhost:4321 in a browser.
 ## License
 
 MIT: https://opensource.org/licenses/MIT
+
+## Status:
+
+[![AI:R READ](https://img.shields.io/badge/AI-READ-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
