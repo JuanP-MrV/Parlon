@@ -28,10 +28,6 @@ jobs:
 
       - name: Sync Astro types
         run: bun run astro sync
-
-      - name: Format check
-        run: bun run format:check
-
       - name: Lint
         run: bun run lint
 

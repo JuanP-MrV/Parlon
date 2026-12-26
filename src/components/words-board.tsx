@@ -246,7 +246,7 @@ export default function WordsBoard() {
           type="button"
           onClick={event => openAddDialog(event.currentTarget)}
           aria-label={t(lang, 'actions.add')}
-          className="bg-primary-500 hover:bg-primary-600 absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-xl text-white dark:bg-primary-600 dark:text-primary-100 dark:hover:bg-primary-700"
+          className="bg-primary-500 hover:bg-primary-600 dark:bg-primary-600 dark:text-primary-100 dark:hover:bg-primary-700 absolute top-1/2 right-1.5 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-full text-xl text-white"
         >
           +
         </button>
@@ -286,7 +286,7 @@ export default function WordsBoard() {
                 }}
                 aria-label={t(lang, 'actions.deleteSelected')}
                 disabled={selectedIds.length === 0}
-                className={`flex h-10 w-10 items-center justify-center rounded-lg border border-black/10 disabled:cursor-not-allowed disabled:opacity-40 dark:disabled:opacity-100 dark:border-white/45 ${
+                className={`flex h-10 w-10 items-center justify-center rounded-lg border border-black/10 disabled:cursor-not-allowed disabled:opacity-40 dark:border-white/45 dark:disabled:opacity-100 ${
                   selectedIds.length > 0
                     ? 'text-red-600 hover:bg-red-50 dark:text-red-400 dark:hover:bg-white/10'
                     : 'text-black/40 dark:text-white'
@@ -489,7 +489,7 @@ export default function WordsBoard() {
                 </button>
                 <button
                   type="submit"
-                  className="bg-primary-500 hover:bg-primary-600 min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white dark:bg-primary-600 dark:text-primary-100 dark:hover:bg-primary-700"
+                  className="bg-primary-500 hover:bg-primary-600 dark:bg-primary-600 dark:text-primary-100 dark:hover:bg-primary-700 min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white"
                 >
                   {t(lang, 'actions.save')}
                 </button>

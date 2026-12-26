@@ -35,10 +35,10 @@ I care about privacy, and I care about open source. I have learned a ton from pe
 
 ## What's next
 
-* The interface works, but frontend is not my strongest side, so polishing it is on my list. 
-* Let you add a language of your own, not just the four I started with. 
-* Let you import and export your words as JSON, so your list is yours to move and keep.
-* Possibility of recovering the recently deleted content, the typical undo.
+- The interface works, but frontend is not my strongest side, so polishing it is on my list.
+- Let you add a language of your own, not just the four I started with.
+- Let you import and export your words as JSON, so your list is yours to move and keep.
+- Possibility of recovering the recently deleted content, the typical undo.
 
 ## For developers
 

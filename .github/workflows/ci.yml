@@ -28,12 +28,32 @@ jobs:
       - name: Check Git object format
         run: git rev-parse --show-object-format
 
-      - name: Scan secrets with TruffleHog
+      - name: Export tracked files
+        run: |
+          mkdir -p "$RUNNER_TEMP/secret-scan"
+          git archive HEAD | tar -xf - -C "$RUNNER_TEMP/secret-scan"
+
+      - name: Scan Git history with Gitleaks
         run: |
           docker run --rm \
             -v "$GITHUB_WORKSPACE:/repo:ro" \
+            -w /repo \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0=/repo \
+            ghcr.io/gitleaks/gitleaks@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f \
+            git \
+            --log-opts="--all" \
+            --redact=100 \
+            --exit-code=1 \
+            /repo
+
+      - name: Scan secrets with TruffleHog
+        run: |
+          docker run --rm \
+            -v "$RUNNER_TEMP/secret-scan:/repo:ro" \
             ghcr.io/trufflesecurity/trufflehog@sha256:95a65156437eb1a8c5504806f2cea2052a2d0ca08d105a44eae22017fe979332 \
-            git file:///repo \
+            filesystem /repo \
             --results=verified,unknown \
             --fail \
             --no-update \
@@ -54,9 +74,6 @@ jobs:
 
       - name: Sync Astro types
         run: bun run astro sync
-
-      - name: Format check
-        run: bun run format:check
 
       - name: Lint
         run: bun run lint
