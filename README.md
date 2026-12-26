@@ -4,7 +4,7 @@
 
 # Parlón
 
-Parlón is a static vocabulary app for learning French and German. Entries use Spanish, English, French, and German text. Exams are typed. All data stays in the browser.
+Parlón ([juanp-mrv.github.io/Parlon](https://juanp-mrv.github.io/Parlon/)) is a static vocabulary app for learning French and German. Entries use Spanish, English, French, and German text. Exams are typed. All data stays in the browser.
 
 ## Why Parlón exists
 
@@ -65,3 +65,4 @@ MIT: https://opensource.org/licenses/MIT
 ## Status:
 
 [![AI:R READ](https://img.shields.io/badge/AI-READ-grey?style=flat&logoSize=auto&labelColor=13171f)](https://0rwx.com)
+[![CI](https://github.com/JuanP-MrV/Parlon/actions/workflows/ci.yml/badge.svg)](https://github.com/JuanP-MrV/Parlon/actions/workflows/ci.yml)
