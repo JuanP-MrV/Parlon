@@ -4,7 +4,7 @@ import type { UiLang } from '../lib/i18n';
 import { isUiLang } from '../lib/i18n';
 import { createWordEntry, normalizeWordInput } from '../features/words/words.schema';
 import type { WordEntry } from '../features/words/words.schema';
-import { loadWords, saveWords } from '../features/words/words.storage';
+import { loadWords, parseWordsJson, saveWords, serializeWords } from '../features/words/words.storage';
 import { todayISODate } from '../features/words/srs';
 import { filterWords, normalizeSearchText } from '../features/words/search';
 
@@ -18,6 +18,10 @@ type WordForm = {
 type DialogMode = { kind: 'add' } | { kind: 'edit'; entry: WordEntry };
 
 type FormError = 'target' | 'duplicate' | 'saveFailed';
+
+type ImportFeedback =
+  | { kind: 'error'; reason: 'invalidJson' | 'invalidSchema' }
+  | { kind: 'success'; count: number };
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -51,6 +55,18 @@ function trapTabKey(
   }
 }
 
+function readFileText(file: File): Promise<string> {
+  if (typeof file.text === 'function') {
+    return file.text();
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(typeof reader.result === 'string' ? reader.result : '');
+    reader.onerror = () => reject(reader.error ?? new Error('Failed to read file'));
+    reader.readAsText(file);
+  });
+}
+
 export default function WordsBoard() {
   const [lang, setLang] = useState<UiLang>('en');
   const [words, setWords] = useState<WordEntry[]>([]);
@@ -60,12 +76,17 @@ export default function WordsBoard() {
   const [dialog, setDialog] = useState<DialogMode | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmSaveError, setConfirmSaveError] = useState(false);
+  const [pendingImport, setPendingImport] = useState<WordEntry[] | null>(null);
+  const [importSaveError, setImportSaveError] = useState(false);
+  const [importFeedback, setImportFeedback] = useState<ImportFeedback | null>(null);
   const [form, setForm] = useState<WordForm>({ es: '', en: '', fr: '', de: '' });
   const [formError, setFormError] = useState<FormError | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const dialogCardRef = useRef<HTMLDivElement>(null);
   const confirmCardRef = useRef<HTMLDivElement>(null);
+  const importConfirmCardRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     setLang(loadUiLang(window.localStorage));
@@ -110,6 +131,12 @@ export default function WordsBoard() {
       getFocusable(confirmCardRef.current)[0]?.focus();
     }
   }, [confirmOpen]);
+
+  useEffect(() => {
+    if (pendingImport !== null && importConfirmCardRef.current !== null) {
+      getFocusable(importConfirmCardRef.current)[0]?.focus();
+    }
+  }, [pendingImport]);
 
   const sorted = useMemo(
     () =>
@@ -160,6 +187,65 @@ export default function WordsBoard() {
   function closeConfirm(): void {
     setConfirmOpen(false);
     restoreFocus();
+  }
+
+  function closeImportConfirm(): void {
+    setPendingImport(null);
+    setImportSaveError(false);
+    restoreFocus();
+  }
+
+  function handleExport(): void {
+    const json = serializeWords(words);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `parlon-words-${todayISODate()}.json`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  async function handleImportFile(event: React.ChangeEvent<HTMLInputElement>): Promise<void> {
+    const input = event.target;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    let raw: string;
+    try {
+      raw = await readFileText(file);
+    } catch {
+      setImportFeedback({ kind: 'error', reason: 'invalidJson' });
+      return;
+    }
+    const result = parseWordsJson(raw);
+    if (!result.ok) {
+      setImportFeedback({ kind: 'error', reason: result.reason });
+      return;
+    }
+    setImportFeedback(null);
+    setImportSaveError(false);
+    setPendingImport(result.words);
+  }
+
+  function handleConfirmImport(): void {
+    if (pendingImport === null) {
+      return;
+    }
+    const saved = saveWords(pendingImport, window.localStorage);
+    if (!saved) {
+      setImportSaveError(true);
+      return;
+    }
+    const count = pendingImport.length;
+    setWords(pendingImport);
+    setSelectedIds([]);
+    setImportFeedback({ kind: 'success', count });
+    closeImportConfirm();
   }
 
   function handleSave(): void {
@@ -251,6 +337,51 @@ export default function WordsBoard() {
           +
         </button>
       </div>
+
+      <div className="mx-auto -mt-3 flex flex-wrap items-center justify-center gap-2">
+        <button
+          type="button"
+          onClick={handleExport}
+          className="min-h-9 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black/80 hover:bg-black/5 dark:border-white/45 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
+        >
+          {t(lang, 'actions.export')}
+        </button>
+        <button
+          type="button"
+          onClick={event => {
+            returnFocusRef.current = event.currentTarget;
+            importInputRef.current?.click();
+          }}
+          className="min-h-9 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black/80 hover:bg-black/5 dark:border-white/45 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
+        >
+          {t(lang, 'actions.import')}
+        </button>
+        <input
+          ref={importInputRef}
+          type="file"
+          accept=".json,application/json"
+          aria-label={t(lang, 'actions.import')}
+          onChange={event => {
+            void handleImportFile(event);
+          }}
+          className="hidden"
+        />
+      </div>
+
+      {importFeedback !== null && (
+        <p
+          role={importFeedback.kind === 'error' ? 'alert' : 'status'}
+          className={`mx-auto -mt-3 max-w-[600px] text-center text-sm font-medium ${
+            importFeedback.kind === 'error' ? 'text-red-600 dark:text-red-400' : 'text-primary-700 dark:text-primary-800'
+          }`}
+        >
+          {importFeedback.kind === 'error'
+            ? importFeedback.reason === 'invalidJson'
+              ? t(lang, 'import.errorJson')
+              : t(lang, 'import.errorSchema')
+            : t(lang, 'import.success').replace('{count}', String(importFeedback.count))}
+        </p>
+      )}
 
       {words.length === 0 ? (
         <div className="dark:bg-primary-100 rounded-2xl border border-black/10 bg-white px-6 py-10 text-center dark:border-white/45">
@@ -544,6 +675,61 @@ export default function WordsBoard() {
                 className="min-h-10 rounded-xl bg-red-600 px-4 py-2 text-sm font-semibold text-white hover:bg-red-700"
               >
                 {t(lang, 'actions.deleteSelected')}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {pendingImport !== null && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+          onClick={event => {
+            if (event.target === event.currentTarget) {
+              closeImportConfirm();
+            }
+          }}
+          onKeyDown={event => {
+            if (event.key === 'Escape') {
+              closeImportConfirm();
+            }
+          }}
+        >
+          <div
+            ref={importConfirmCardRef}
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="words-import-title"
+            onKeyDown={event => trapTabKey(event, importConfirmCardRef.current)}
+            className="dark:bg-primary-100 w-full max-w-[420px] rounded-2xl border border-black/10 bg-white p-6 text-black/90 dark:border-white/45 dark:text-white/90"
+          >
+            <h2 id="words-import-title" className="font-geist text-xl font-bold">
+              {t(lang, 'import.confirmTitle')}
+            </h2>
+            <p className="mt-3">
+              {t(lang, 'import.confirmBody')
+                .replace('{current}', String(words.length))
+                .replace('{incoming}', String(pendingImport.length))}
+            </p>
+            {importSaveError && (
+              <p role="alert" className="mt-3 text-sm font-medium text-red-600 dark:text-red-400">
+                {t(lang, 'storage.saveFailed')}
+              </p>
+            )}
+            <div className="mt-6 flex justify-end gap-3">
+              <button
+                type="button"
+                onClick={closeImportConfirm}
+                className="min-h-10 rounded-xl border border-black/10 bg-white px-4 py-2 text-sm font-semibold dark:border-white/45 dark:bg-white/10"
+              >
+                {t(lang, 'actions.cancel')}
+              </button>
+              <button
+                type="button"
+                onClick={handleConfirmImport}
+                className="bg-primary-500 hover:bg-primary-600 dark:bg-primary-600 dark:text-primary-100 dark:hover:bg-primary-700 min-h-10 rounded-xl px-4 py-2 text-sm font-semibold text-white"
+              >
+                {t(lang, 'actions.replace')}
               </button>
             </div>
           </div>
