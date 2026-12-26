@@ -1,0 +1,59 @@
+name: CI
+
+on:
+    pull_request:
+        branches: ["main", "develop"]
+    push:
+        branches: ["main", "develop"]
+
+permissions:
+    contents: read
+
+concurrency:
+    group: ci-${{ github.ref }}
+    cancel-in-progress: true
+
+jobs:
+    build:
+        runs-on: ubuntu-slim
+        steps:
+            - name: Checkout
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Scan for leaked secrets (TruffleHog)
+              uses: trufflesecurity/trufflehog@main
+              with:
+                  extra_args: --only-verified
+
+            - name: Setup Bun
+              uses: oven-sh/setup-bun@v2
+              with:
+                  bun-version: latest
+
+            - name: Cache Bun packages
+              uses: actions/cache@v4
+              with:
+                  path: ~/.bun/install/cache
+                  key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+                  restore-keys: |
+                      ${{ runner.os }}-bun-
+
+            - name: Install dependencies
+              run: bun install --frozen-lockfile
+
+            - name: Sync Astro types
+              run: bun run astro sync
+
+            - name: Lint
+              run: bun run lint
+
+            - name: Typecheck
+              run: bun run typecheck
+
+            - name: Run tests
+              run: bun run test
+
+            - name: Build static site
+              run: bun run build
