@@ -1,0 +1,33 @@
+name: "Setup Bun for CI/CD"
+description: "Configure Bun, cache, and frozen dependencies for Parlon"
+
+inputs:
+  bun-version:
+    description: "Bun version to install"
+    required: false
+    default: "1.5.0"
+  install-dependencies:
+    description: "Run bun install --frozen-lockfile"
+    required: false
+    default: "true"
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Bun
+      uses: oven-sh/setup-bun@v2
+      with:
+        bun-version: ${{ inputs.bun-version }}
+
+    - name: Cache Bun packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.bun/install/cache
+        key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+        restore-keys: |
+          ${{ runner.os }}-bun-
+
+    - name: Install dependencies
+      if: inputs.install-dependencies == 'true'
+      shell: bash
+      run: bun install --frozen-lockfile

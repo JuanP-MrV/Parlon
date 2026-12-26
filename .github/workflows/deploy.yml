@@ -15,33 +15,52 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  build:
+  verify:
     runs-on: ubuntu-slim
     steps:
-      - name: Checkout
+      - name: Checkout code
         uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
         with:
-          bun-version: latest
+          fetch-depth: 1
 
-      - name: Cache Bun packages
-        uses: actions/cache@v4
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-ci-cd
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-          restore-keys: |
-            ${{ runner.os }}-bun-
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
+          bun-version: "latest"
+          install-dependencies: "true"
 
       - name: Sync Astro types
         run: bun run astro sync
 
+      - name: Format check
+        run: bun run format:check
+
+      - name: Lint
+        run: bun run lint
+
+      - name: Typecheck
+        run: bun run typecheck
+
       - name: Run tests
         run: bun run test
+
+  build:
+    needs: verify
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-ci-cd
+        with:
+          bun-version: "latest"
+          install-dependencies: "true"
+
+      - name: Sync Astro types
+        run: bun run astro sync
 
       - name: Build static site
         run: bun run build
@@ -55,7 +74,7 @@ jobs:
     needs: build
     runs-on: ubuntu-slim
     environment:
-      name: github-pages
+      name: Production
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Deploy to GitHub Pages

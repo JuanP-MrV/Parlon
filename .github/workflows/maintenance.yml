@@ -1,87 +1,69 @@
 name: Scheduled Maintenance
 
 on:
-    schedule:
-        - cron: "0 4 * * 1"
-    workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * 1"
+  workflow_dispatch:
 
 permissions:
-    contents: read
+  contents: read
 
 concurrency:
-    group: maintenance-${{ github.ref }}
-    cancel-in-progress: false
+  group: maintenance-${{ github.ref }}
+  cancel-in-progress: false
 
 jobs:
-    security-audit:
-        runs-on: ubuntu-slim
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
-              with:
-                  fetch-depth: 0
+  security-audit:
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
-            - name: Scan secrets (TruffleHog)
-              uses: trufflesecurity/trufflehog@main
-              with:
-                  extra_args: --only-verified
+      - name: Scan secrets (TruffleHog)
+        uses: trufflesecurity/trufflehog@main
+        with:
+          extra_args: --only-verified
 
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: latest
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-ci-cd
+        with:
+          bun-version: "latest"
+          install-dependencies: "true"
 
-            - name: Cache Bun packages
-              uses: actions/cache@v4
-              with:
-                  path: ~/.bun/install/cache
-                  key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-bun-
+      - name: Audit dependencies
+        run: bun audit --audit-level=high
 
-            - name: Install dependencies (frozen)
-              run: bun install --frozen-lockfile
+  range-check-and-verify:
+    needs: security-audit
+    runs-on: ubuntu-slim
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
 
-            - name: Audit dependencies
-              run: bun audit --audit-level=high
+      - name: Setup Bun and dependencies
+        uses: ./.github/actions/setup-bun-ci-cd
+        with:
+          bun-version: "latest"
+          install-dependencies: "true"
 
-    range-check-and-verify:
-        needs: security-audit
-        runs-on: ubuntu-slim
-        steps:
-            - name: Checkout
-              uses: actions/checkout@v4
+      - name: Sync Astro types
+        run: bun run astro sync
 
-            - name: Setup Bun
-              uses: oven-sh/setup-bun@v2
-              with:
-                  bun-version: latest
+      - name: Format check
+        run: bun run format:check
 
-            - name: Cache Bun packages
-              uses: actions/cache@v4
-              with:
-                  path: ~/.bun/install/cache
-                  key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
-                  restore-keys: |
-                      ${{ runner.os }}-bun-
+      - name: Lint
+        run: bun run lint
 
-            - name: Verify lockfile matches package.json ranges
-              run: bun install --frozen-lockfile
+      - name: Typecheck
+        run: bun run typecheck
 
-            - name: Sync Astro types
-              run: bun run astro sync
+      - name: Run tests
+        run: bun run test
 
-            - name: Format check
-              run: bun run format:check
-
-            - name: Lint
-              run: bun run lint
-
-            - name: Typecheck
-              run: bun run typecheck
-
-            - name: Run tests
-              run: bun run test
-
-            - name: Build static site
-              run: bun run build
+      - name: Build static site
+        run: bun run build
