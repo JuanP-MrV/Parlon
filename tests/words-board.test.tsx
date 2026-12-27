@@ -105,4 +105,19 @@ describe('WordsBoard', () => {
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByText(/hola/)).toBeTruthy();
   });
+
+  it('keeps the missing-backup alert visible if the backup disappears before clicking Restore backup', async () => {
+    localStorage.setItem('jp-words-v1-backup', '[]');
+
+    render(createElement(WordsBoard));
+    await screen.findByText(/hola/);
+
+    localStorage.removeItem('jp-words-v1-backup');
+    fireEvent.click(screen.getByRole('button', { name: 'Restore backup' }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('No backup was found.');
+    expect(screen.queryByRole('button', { name: 'Restore backup' })).toBeNull();
+    expect(screen.getByText(/hola/)).toBeTruthy();
+  });
 });

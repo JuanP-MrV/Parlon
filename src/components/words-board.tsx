@@ -346,15 +346,17 @@ export default function WordsBoard() {
         </div>
       )}
 
-      {backupAvailable && (
+      {(backupAvailable || backupFeedback !== null) && (
         <div className="mx-auto -mt-3 flex flex-col items-center gap-2">
-          <button
-            type="button"
-            onClick={handleRestoreBackup}
-            className="min-h-9 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black/80 hover:bg-black/5 dark:border-white/45 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
-          >
-            {t(lang, 'actions.restoreBackup')}
-          </button>
+          {backupAvailable && (
+            <button
+              type="button"
+              onClick={handleRestoreBackup}
+              className="min-h-9 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black/80 hover:bg-black/5 dark:border-white/45 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
+            >
+              {t(lang, 'actions.restoreBackup')}
+            </button>
+          )}
           {backupFeedback !== null && (
             <p
               role={backupFeedback.kind === 'error' ? 'alert' : 'status'}
