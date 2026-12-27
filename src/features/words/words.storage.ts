@@ -17,6 +17,42 @@ export function createSeedWords(dueAt: string, createdAt: string, makeId: () => 
   ];
 }
 
+export type RestoreBackupResult =
+  | { ok: true; words: WordEntry[] }
+  | { ok: false; reason: 'missing' | 'invalidJson' | 'invalidSchema' | 'saveFailed' };
+
+export function hasBackup(storage: StorageLike): boolean {
+  return storage.getItem(WORDS_BACKUP_KEY) !== null;
+}
+
+export function restoreBackup(storage: StorageLike): RestoreBackupResult {
+  const raw = storage.getItem(WORDS_BACKUP_KEY);
+  if (raw === null) {
+    return { ok: false, reason: 'missing' };
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { ok: false, reason: 'invalidJson' };
+  }
+  const result = wordListSchema.safeParse(parsed);
+  if (!result.success) {
+    return { ok: false, reason: 'invalidSchema' };
+  }
+  const seenIds = new Set<string>();
+  for (const entry of result.data) {
+    if (seenIds.has(entry.id)) {
+      return { ok: false, reason: 'invalidSchema' };
+    }
+    seenIds.add(entry.id);
+  }
+  if (!saveWords(result.data, storage)) {
+    return { ok: false, reason: 'saveFailed' };
+  }
+  return { ok: true, words: result.data };
+}
+
 export function saveWords(words: WordEntry[], storage: StorageLike): boolean {
   try {
     storage.setItem(WORDS_STORAGE_KEY, JSON.stringify(words));

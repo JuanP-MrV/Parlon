@@ -4,7 +4,7 @@ import type { UiLang } from '../lib/i18n';
 import { isUiLang } from '../lib/i18n';
 import { createWordEntry, normalizeWordInput } from '../features/words/words.schema';
 import type { WordEntry } from '../features/words/words.schema';
-import { loadWords, saveWords } from '../features/words/words.storage';
+import { hasBackup, loadWords, restoreBackup, saveWords } from '../features/words/words.storage';
 import { todayISODate } from '../features/words/srs';
 import { filterWords, normalizeSearchText } from '../features/words/search';
 
@@ -18,6 +18,12 @@ type WordForm = {
 type DialogMode = { kind: 'add' } | { kind: 'edit'; entry: WordEntry };
 
 type FormError = 'target' | 'duplicate' | 'saveFailed';
+
+type BackupFeedback =
+  | { kind: 'restored'; count: number }
+  | { kind: 'error'; reason: 'missing' | 'invalidJson' | 'invalidSchema' | 'saveFailed' };
+
+const UNDO_TIMEOUT_MS = 10_000;
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -60,9 +66,14 @@ export default function WordsBoard() {
   const [dialog, setDialog] = useState<DialogMode | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmSaveError, setConfirmSaveError] = useState(false);
+  const [deletedEntries, setDeletedEntries] = useState<WordEntry[] | null>(null);
+  const [undoSaveError, setUndoSaveError] = useState(false);
+  const [backupAvailable, setBackupAvailable] = useState(false);
+  const [backupFeedback, setBackupFeedback] = useState<BackupFeedback | null>(null);
   const [form, setForm] = useState<WordForm>({ es: '', en: '', fr: '', de: '' });
   const [formError, setFormError] = useState<FormError | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
+  const undoTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const dialogCardRef = useRef<HTMLDivElement>(null);
   const confirmCardRef = useRef<HTMLDivElement>(null);
@@ -85,7 +96,16 @@ export default function WordsBoard() {
       makeId: () => crypto.randomUUID(),
     });
     setWords(loadedWords);
+    setBackupAvailable(hasBackup(window.localStorage));
     setLoaded(true);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (undoTimerRef.current !== null) {
+        clearTimeout(undoTimerRef.current);
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -213,7 +233,15 @@ export default function WordsBoard() {
     }
   }
 
+  function clearUndoTimer(): void {
+    if (undoTimerRef.current !== null) {
+      clearTimeout(undoTimerRef.current);
+      undoTimerRef.current = null;
+    }
+  }
+
   function handleConfirmDelete(): void {
+    const removed = words.filter(word => selectedIds.includes(word.id));
     const next = words.filter(word => !selectedIds.includes(word.id));
     const saved = saveWords(next, window.localStorage);
     if (!saved) {
@@ -222,7 +250,47 @@ export default function WordsBoard() {
     }
     setWords(next);
     setSelectedIds([]);
+    setUndoSaveError(false);
+    setDeletedEntries(removed);
+    clearUndoTimer();
+    undoTimerRef.current = setTimeout(() => {
+      setDeletedEntries(null);
+      undoTimerRef.current = null;
+    }, UNDO_TIMEOUT_MS);
     closeConfirm();
+  }
+
+  function handleUndoDelete(): void {
+    if (deletedEntries === null) {
+      return;
+    }
+    const existingIds = new Set(words.map(word => word.id));
+    const toRestore = deletedEntries.filter(entry => !existingIds.has(entry.id));
+    const next = [...words, ...toRestore];
+    if (!saveWords(next, window.localStorage)) {
+      setUndoSaveError(true);
+      return;
+    }
+    clearUndoTimer();
+    setWords(next);
+    setDeletedEntries(null);
+    setUndoSaveError(false);
+  }
+
+  function handleRestoreBackup(): void {
+    const result = restoreBackup(window.localStorage);
+    if (!result.ok) {
+      setBackupFeedback({ kind: 'error', reason: result.reason });
+      if (result.reason === 'missing') {
+        setBackupAvailable(false);
+      }
+      return;
+    }
+    clearUndoTimer();
+    setDeletedEntries(null);
+    setWords(result.words);
+    setSelectedIds([]);
+    setBackupFeedback({ kind: 'restored', count: result.words.length });
   }
 
   if (!loaded) {
@@ -251,6 +319,65 @@ export default function WordsBoard() {
           +
         </button>
       </div>
+
+      {deletedEntries !== null && (
+        <div
+          role="status"
+          className="dark:bg-primary-100 mx-auto -mt-3 flex flex-wrap items-center justify-center gap-3 rounded-full border border-black/10 bg-white px-4 py-2 text-sm dark:border-white/45"
+        >
+          <span>
+            {t(lang, deletedEntries.length === 1 ? 'delete.undoOne' : 'delete.undoOther').replace(
+              '{count}',
+              String(deletedEntries.length)
+            )}
+          </span>
+          <button
+            type="button"
+            onClick={handleUndoDelete}
+            className="text-primary-700 hover:underline dark:text-primary-800 font-semibold"
+          >
+            {t(lang, 'actions.undo')}
+          </button>
+          {undoSaveError && (
+            <span role="alert" className="font-medium text-red-600 dark:text-red-400">
+              {t(lang, 'storage.saveFailed')}
+            </span>
+          )}
+        </div>
+      )}
+
+      {backupAvailable && (
+        <div className="mx-auto -mt-3 flex flex-col items-center gap-2">
+          <button
+            type="button"
+            onClick={handleRestoreBackup}
+            className="min-h-9 rounded-full border border-black/10 bg-white px-4 py-1.5 text-sm font-medium text-black/80 hover:bg-black/5 dark:border-white/45 dark:bg-white/10 dark:text-white/90 dark:hover:bg-white/15"
+          >
+            {t(lang, 'actions.restoreBackup')}
+          </button>
+          {backupFeedback !== null && (
+            <p
+              role={backupFeedback.kind === 'error' ? 'alert' : 'status'}
+              className={`max-w-[600px] text-center text-sm font-medium ${
+                backupFeedback.kind === 'error'
+                  ? 'text-red-600 dark:text-red-400'
+                  : 'text-primary-700 dark:text-primary-800'
+              }`}
+            >
+              {backupFeedback.kind === 'restored'
+                ? t(lang, backupFeedback.count === 1 ? 'backup.restoredOne' : 'backup.restoredOther').replace(
+                    '{count}',
+                    String(backupFeedback.count)
+                  )
+                : backupFeedback.reason === 'saveFailed'
+                  ? t(lang, 'storage.saveFailed')
+                  : backupFeedback.reason === 'missing'
+                    ? t(lang, 'backup.errorMissing')
+                    : t(lang, 'backup.errorInvalid')}
+            </p>
+          )}
+        </div>
+      )}
 
       {words.length === 0 ? (
         <div className="dark:bg-primary-100 rounded-2xl border border-black/10 bg-white px-6 py-10 text-center dark:border-white/45">

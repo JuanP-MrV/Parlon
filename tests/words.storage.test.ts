@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WordEntry } from '../src/features/words/words.schema';
-import { createSeedWords, loadWords, saveWords } from '../src/features/words/words.storage';
+import { createSeedWords, hasBackup, loadWords, restoreBackup, saveWords } from '../src/features/words/words.storage';
 
 const DUE_AT = '2026-12-25';
 const CREATED_AT = '2026-12-25T10:00:00.000Z';
@@ -178,5 +178,63 @@ describe('saveWords', () => {
       result = saveWords([customEntry], throwingStorage);
     }).not.toThrow();
     expect(result).toBe(false);
+  });
+});
+
+describe('hasBackup and restoreBackup', () => {
+  it('reports whether a backup payload exists', () => {
+    const empty = makeFakeStorage();
+    expect(hasBackup(empty.storage)).toBe(false);
+
+    const populated = makeFakeStorage({ 'jp-words-v1-backup': '[]' });
+    expect(hasBackup(populated.storage)).toBe(true);
+  });
+
+  it('returns missing when no backup exists without modifying current words', () => {
+    const current = JSON.stringify([customEntry]);
+    const { storage, data } = makeFakeStorage({ 'jp-words-v1': current });
+    expect(restoreBackup(storage)).toEqual({ ok: false, reason: 'missing' });
+    expect(data.get('jp-words-v1')).toBe(current);
+  });
+
+  it('restores a valid backup payload and persists it to jp-words-v1', () => {
+    const backupWords: WordEntry[] = [customEntry];
+    const { storage, data } = makeFakeStorage({
+      'jp-words-v1': '[]',
+      'jp-words-v1-backup': JSON.stringify(backupWords),
+    });
+    expect(restoreBackup(storage)).toEqual({ ok: true, words: backupWords });
+    expect(JSON.parse(data.get('jp-words-v1') ?? 'null')).toEqual(backupWords);
+  });
+
+  it('rejects corrupt JSON backups without modifying current words', () => {
+    const current = JSON.stringify([customEntry]);
+    const { storage, data } = makeFakeStorage({
+      'jp-words-v1': current,
+      'jp-words-v1-backup': '{broken',
+    });
+    expect(restoreBackup(storage)).toEqual({ ok: false, reason: 'invalidJson' });
+    expect(data.get('jp-words-v1')).toBe(current);
+  });
+
+  it('rejects schema-invalid backups without modifying current words', () => {
+    const current = JSON.stringify([customEntry]);
+    const { storage, data } = makeFakeStorage({
+      'jp-words-v1': current,
+      'jp-words-v1-backup': JSON.stringify([{ ...customEntry, en: null, fr: null }]),
+    });
+    expect(restoreBackup(storage)).toEqual({ ok: false, reason: 'invalidSchema' });
+    expect(data.get('jp-words-v1')).toBe(current);
+  });
+
+  it('rejects backups with duplicate entry IDs without modifying current words', () => {
+    const current = JSON.stringify([customEntry]);
+    const duplicated = JSON.stringify([customEntry, { ...customEntry, es: 'adiós' }]);
+    const { storage, data } = makeFakeStorage({
+      'jp-words-v1': current,
+      'jp-words-v1-backup': duplicated,
+    });
+    expect(restoreBackup(storage)).toEqual({ ok: false, reason: 'invalidSchema' });
+    expect(data.get('jp-words-v1')).toBe(current);
   });
 });
