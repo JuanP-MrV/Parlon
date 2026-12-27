@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { WordEntry } from '../src/features/words/words.schema';
-import { createSeedWords, loadWords, saveWords } from '../src/features/words/words.storage';
+import { createSeedWords, loadWords, parseWordsJson, saveWords, serializeWords } from '../src/features/words/words.storage';
 
 const DUE_AT = '2026-12-25';
 const CREATED_AT = '2026-12-25T10:00:00.000Z';
@@ -178,5 +178,40 @@ describe('saveWords', () => {
       result = saveWords([customEntry], throwingStorage);
     }).not.toThrow();
     expect(result).toBe(false);
+  });
+});
+
+describe('serializeWords and parseWordsJson', () => {
+  it('round-trips a word list including Leitner box and due date', () => {
+    const words: WordEntry[] = [customEntry];
+    const exported = serializeWords(words);
+    const parsed = parseWordsJson(exported);
+    expect(parsed).toEqual({ ok: true, words });
+
+    const { storage } = makeFakeStorage();
+    if (parsed.ok) {
+      saveWords(parsed.words, storage);
+    }
+    const { makeId, calls } = makeIdSequence();
+    expect(loadWords(storage, { dueAt: DUE_AT, createdAt: CREATED_AT, makeId })).toEqual(words);
+    expect(calls()).toBe(0);
+  });
+
+  it('accepts an empty JSON array', () => {
+    expect(parseWordsJson('[]')).toEqual({ ok: true, words: [] });
+  });
+
+  it('rejects malformed JSON with invalidJson reason', () => {
+    expect(parseWordsJson('{not valid json')).toEqual({ ok: false, reason: 'invalidJson' });
+  });
+
+  it('rejects schema-invalid JSON with invalidSchema reason', () => {
+    const invalid = JSON.stringify([{ ...customEntry, en: null, fr: null }]);
+    expect(parseWordsJson(invalid)).toEqual({ ok: false, reason: 'invalidSchema' });
+  });
+
+  it('rejects imported lists containing duplicate entry IDs', () => {
+    const duplicated = JSON.stringify([customEntry, { ...customEntry, es: 'adiós' }]);
+    expect(parseWordsJson(duplicated)).toEqual({ ok: false, reason: 'invalidSchema' });
   });
 });
