@@ -120,4 +120,45 @@ describe('WordsBoard', () => {
     expect(screen.queryByRole('button', { name: 'Restore backup' })).toBeNull();
     expect(screen.getByText(/hola/)).toBeTruthy();
   });
+
+  it('blocks undo with a duplicate error if a matching Spanish word was added during the undo window', async () => {
+    const custom = [
+      {
+        id: 'keep-1',
+        es: 'hola',
+        en: 'Hello',
+        fr: 'Bonjour',
+        de: 'Hallo',
+        box: 3,
+        dueAt: '2027-02-01',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+    ];
+    localStorage.setItem('jp-words-v1', JSON.stringify(custom));
+
+    render(createElement(WordsBoard));
+    await screen.findByText(/hola/);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'hola' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete selected' }));
+    const confirmDialog = await screen.findByRole('alertdialog');
+    const confirmDelete = Array.from(confirmDialog.querySelectorAll('button')).find(
+      button => button.textContent === 'Delete selected'
+    );
+    expect(confirmDelete).toBeTruthy();
+    fireEvent.click(confirmDelete!);
+
+    expect(await screen.findByRole('status')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add' }));
+    fireEvent.change(screen.getByLabelText('ES'), { target: { value: 'Hóla' } });
+    fireEvent.change(screen.getByLabelText('EN'), { target: { value: 'Hi again' } });
+    fireEvent.change(screen.getByLabelText('FR'), { target: { value: 'Salut' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(screen.getByRole('alert').textContent).toBe('A word with this Spanish text already exists.');
+    expect(JSON.parse(localStorage.getItem('jp-words-v1') ?? '[]')).toHaveLength(1);
+  });
 });

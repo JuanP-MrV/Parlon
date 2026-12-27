@@ -67,7 +67,7 @@ export default function WordsBoard() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmSaveError, setConfirmSaveError] = useState(false);
   const [deletedEntries, setDeletedEntries] = useState<WordEntry[] | null>(null);
-  const [undoSaveError, setUndoSaveError] = useState(false);
+  const [undoError, setUndoError] = useState<'duplicate' | 'saveFailed' | null>(null);
   const [backupAvailable, setBackupAvailable] = useState(false);
   const [backupFeedback, setBackupFeedback] = useState<BackupFeedback | null>(null);
   const [form, setForm] = useState<WordForm>({ es: '', en: '', fr: '', de: '' });
@@ -250,7 +250,7 @@ export default function WordsBoard() {
     }
     setWords(next);
     setSelectedIds([]);
-    setUndoSaveError(false);
+    setUndoError(null);
     setDeletedEntries(removed);
     clearUndoTimer();
     undoTimerRef.current = setTimeout(() => {
@@ -265,16 +265,22 @@ export default function WordsBoard() {
       return;
     }
     const existingIds = new Set(words.map(word => word.id));
+    const existingSpanish = new Set(words.map(word => normalizeSearchText(word.es)));
     const toRestore = deletedEntries.filter(entry => !existingIds.has(entry.id));
+    const hasDuplicateSpanish = toRestore.some(entry => existingSpanish.has(normalizeSearchText(entry.es)));
+    if (hasDuplicateSpanish) {
+      setUndoError('duplicate');
+      return;
+    }
     const next = [...words, ...toRestore];
     if (!saveWords(next, window.localStorage)) {
-      setUndoSaveError(true);
+      setUndoError('saveFailed');
       return;
     }
     clearUndoTimer();
     setWords(next);
     setDeletedEntries(null);
-    setUndoSaveError(false);
+    setUndoError(null);
   }
 
   function handleRestoreBackup(): void {
@@ -338,9 +344,9 @@ export default function WordsBoard() {
           >
             {t(lang, 'actions.undo')}
           </button>
-          {undoSaveError && (
+          {undoError !== null && (
             <span role="alert" className="font-medium text-red-600 dark:text-red-400">
-              {t(lang, 'storage.saveFailed')}
+              {undoError === 'duplicate' ? t(lang, 'dialog.errorDuplicate') : t(lang, 'storage.saveFailed')}
             </span>
           )}
         </div>
