@@ -83,6 +83,7 @@ export default function WordsBoard() {
   const [formError, setFormError] = useState<FormError | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const importRequestIdRef = useRef(0);
   const returnFocusRef = useRef<HTMLElement | null>(null);
   const dialogCardRef = useRef<HTMLDivElement>(null);
   const confirmCardRef = useRef<HTMLDivElement>(null);
@@ -215,11 +216,18 @@ export default function WordsBoard() {
     if (!file) {
       return;
     }
+    const requestId = ++importRequestIdRef.current;
     let raw: string;
     try {
       raw = await readFileText(file);
     } catch {
+      if (requestId !== importRequestIdRef.current) {
+        return;
+      }
       setImportFeedback({ kind: 'error', reason: 'invalidJson' });
+      return;
+    }
+    if (requestId !== importRequestIdRef.current) {
       return;
     }
     const result = parseWordsJson(raw);

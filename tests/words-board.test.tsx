@@ -118,4 +118,62 @@ describe('WordsBoard', () => {
     expect(screen.getByRole('status').textContent).toBe('Imported 1 word.');
     expect(JSON.parse(localStorage.getItem('jp-words-v1') ?? 'null')).toEqual(imported);
   });
+
+  it('ignores a stale earlier file read when a newer import is selected', async () => {
+    const firstList = [
+      {
+        id: 'stale-1',
+        es: 'adiós',
+        en: 'Goodbye',
+        fr: 'Au revoir',
+        de: 'Tschüss',
+        box: 1,
+        dueAt: '2027-01-10',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+    ];
+    const secondList = [
+      {
+        id: 'fresh-1',
+        es: 'gracias',
+        en: 'Thank you',
+        fr: 'Merci',
+        de: 'Danke',
+        box: 1,
+        dueAt: '2027-01-10',
+        createdAt: '2026-12-01T00:00:00.000Z',
+      },
+    ];
+
+    let resolveFirst!: (value: string) => void;
+    let resolveSecond!: (value: string) => void;
+    const firstFile = new File([''], 'first.json', { type: 'application/json' });
+    const secondFile = new File([''], 'second.json', { type: 'application/json' });
+    Object.defineProperty(firstFile, 'text', {
+      value: () => new Promise<string>(resolve => (resolveFirst = resolve)),
+    });
+    Object.defineProperty(secondFile, 'text', {
+      value: () => new Promise<string>(resolve => (resolveSecond = resolve)),
+    });
+
+    render(createElement(WordsBoard));
+    await screen.findByText(/hola/);
+
+    const fileInput = screen.getByLabelText('Import JSON') as HTMLInputElement;
+    fireEvent.change(fileInput, { target: { files: [firstFile] } });
+    fireEvent.change(fileInput, { target: { files: [secondFile] } });
+
+    resolveSecond(JSON.stringify(secondList));
+    expect(await screen.findByRole('alertdialog')).toBeTruthy();
+
+    resolveFirst(JSON.stringify(firstList));
+    await waitFor(() => {
+      expect(screen.getByRole('alertdialog')).toBeTruthy();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Replace' }));
+    expect(await screen.findByText(/gracias/)).toBeTruthy();
+    expect(screen.queryByText(/adiós/)).toBeNull();
+    expect(JSON.parse(localStorage.getItem('jp-words-v1') ?? 'null')).toEqual(secondList);
+  });
 });
